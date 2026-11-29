@@ -50,3 +50,7 @@ actions-runner/
 # Python
 __pycache__/
 *.pyc
+
+### SQLite 저장소 (storage.type=sqlite) ###
+data/aptprice.db
+data/aptprice.db-*

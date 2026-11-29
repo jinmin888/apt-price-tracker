@@ -1,0 +1,13 @@
+services:
+  web:
+    build: .
+    image: apt-price-tracker:latest
+    container_name: apt-price-tracker
+    # 이 PC에서만 접속 (8080은 다른 컨테이너가 사용 중)
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - ./data:/app/data      # aptprice.db, JSON 파일을 호스트와 공유
+    shm_size: "1gb"           # Chromium 탭이 /dev/shm 부족으로 죽지 않게
+    init: true                # 좀비 Chromium 프로세스 정리
+    restart: unless-stopped

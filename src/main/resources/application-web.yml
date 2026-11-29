@@ -1,0 +1,27 @@
+# 웹 관리 화면 모드: ./gradlew bootRun --args='--spring.profiles.active=web' → http://localhost:8090
+# 배치 수집기(CommandLineRunner)는 모두 끄고, SQLite 저장소 + REST API + 화면만 띄운다.
+spring:
+  main:
+    web-application-type: servlet
+
+server:
+  # 이 PC에서만 접속 (같은 네트워크의 다른 기기에서 수집 버튼을 누르지 못하게)
+  address: 127.0.0.1
+  port: 8090
+
+web:
+  enabled: true
+  # 1층 매물의 중앙값 대비 %에 더하는 보정값(%p). 1층 −22% → −12%로 판정한다.
+  first-floor-adjust-pct: 10
+
+storage:
+  type: sqlite
+
+bot:
+  enabled: false
+
+daebang:
+  enabled: false
+
+targets:
+  enabled: false

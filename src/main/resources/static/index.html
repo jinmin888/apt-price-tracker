@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>매물 수집 관리</title>
+<style>
+/* 레이아웃: 상단 탭 바 + 탭마다 [조건 줄 → 결과 표] 순서. 표는 가로 스크롤 상자 안에서만 넓어진다. */
+:root {
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --line: #dde1dc;
+  --fg: #1d2420;
+  --muted: #5f6b64;
+  --accent: #1f6f5c;        /* 짙은 청록: 지도·토지 느낌 */
+  --accent-soft: #e3f0ec;
+  --good: #1c7a3f;   --good-soft: #e2f3e8;
+  --warn: #9a5b00;   --warn-soft: #fbefd9;
+  --bad: #b3261e;    --bad-soft: #fbe5e3;
+  --font-body: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --font-num: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121614; --surface: #1a201d; --line: #2c3530; --fg: #e4e9e5; --muted: #94a39a;
+    --accent: #5cc3a6; --accent-soft: #1d3530;
+    --good: #6fd08f; --good-soft: #1c3324; --warn: #e6b25c; --warn-soft: #3a2d15; --bad: #f08a80; --bad-soft: #3d201d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1a201d; --line: #2c3530; --fg: #e4e9e5; --muted: #94a39a;
+  --accent: #5cc3a6; --accent-soft: #1d3530;
+  --good: #6fd08f; --good-soft: #1c3324; --warn: #e6b25c; --warn-soft: #3a2d15; --bad: #f08a80; --bad-soft: #3d201d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }  /* display:grid 같은 규칙이 hidden 속성을 덮지 않게 */
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.5 var(--font-body); }
+a { color: var(--accent); }
+.wrap { max-width: 1280px; margin: 0 auto; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+
+header { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding-block: 10px; }
+h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav a { text-decoration: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font-weight: 600; }
+nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+nav a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.job-badge { margin-left: auto; font-size: 13px; color: var(--muted); }
+
+main .wrap { padding-block: 20px 48px; display: grid; gap: 16px; }
+section[data-tab] { display: grid; gap: 16px; }
+h2 { font-size: 15px; margin: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field > span { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: 0.02em; }
+select, input[type="text"], input[type="number"] {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px; min-width: 0; max-width: 100%;
+}
+select { min-width: 120px; }
+input[type="number"] { width: 92px; }
+.range { display: flex; gap: 4px; align-items: center; }
+label.check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+button {
+  font: inherit; font-weight: 600; border-radius: 6px; padding: 7px 14px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+button.small { padding: 3px 9px; font-size: 13px; }
+button.danger { color: var(--bad); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+table { border-collapse: collapse; width: 100%; background: var(--surface); }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--bg); position: sticky; top: 0; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.wrap-text { white-space: normal; min-width: 180px; max-width: 320px; color: var(--muted); font-size: 13px; }
+.empty { padding: 28px; text-align: center; color: var(--muted); }
+.sub { color: var(--muted); font-size: 12px; }
+
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.pill.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.pill.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.pill.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.pill.accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.down { color: var(--good); font-weight: 600; }
+.up { color: var(--bad); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow: auto; padding: 2px; }
+.chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; background: var(--bg); }
+.chip:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.chip.done { opacity: 0.55; }
+
+.stats { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 12px; }
+.bar { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+.bar > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+
+#toast { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-width: min(420px, calc(100vw - 32px)); background: var(--fg); color: var(--bg); padding: 10px 14px; border-radius: var(--radius); font-weight: 600; z-index: 20; }
+@media (prefers-reduced-motion: reduce) { .bar > div { transition: none; } }
+@media (max-width: 640px) { .job-badge { margin-left: 0; width: 100%; } select { min-width: 100px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>매물 수집 관리</h1>
+    <nav aria-label="화면">
+      <a href="#regions" data-nav="regions">지역 관리</a>
+      <a href="#complexes" data-nav="complexes">단지 관리</a>
+      <a href="#fetch" data-nav="fetch">매물 수집</a>
+      <a href="#listings" data-nav="listings">매물 조회</a>
+    </nav>
+    <span class="job-badge" id="job-badge"></span>
+  </div>
+</header>
+
+<main><div class="wrap">
+
+<!-- 1. 지역 관리 -->
+<section data-tab="regions">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>동 추가</h2>
+      <p class="hint">네이버 부동산의 법정동 목록에서 고릅니다. 같이 불러오면 그 동의 아파트 단지도 등록됩니다.</p>
+    </div>
+    <div class="filters">
+      <label class="field"><span>시도</span><select id="nr-sido"></select></label>
+      <label class="field"><span>시군구</span><select id="nr-sigungu" disabled></select></label>
+      <label class="check"><input type="checkbox" id="nr-import" checked> 단지도 함께 불러오기</label>
+    </div>
+    <div id="nr-dongs-box" hidden>
+      <div class="panel-head">
+        <span class="sub" id="nr-dongs-label"></span>
+        <label class="check"><input type="checkbox" id="nr-all"> 전체 선택</label>
+      </div>
+      <div class="chips" id="nr-dongs"></div>
+    </div>
+    <div><button class="primary" id="nr-add" disabled>선택한 동 등록</button></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>등록된 동 <span class="sub" id="rg-count"></span></h2>
+      <div class="filters">
+        <label class="field"><span>시도</span><select id="rg-sido"></select></label>
+        <label class="field"><span>시군구</span><select id="rg-sigungu"></select></label>
+      </div>
+    </div>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>지역</th><th>법정동 코드</th><th class="num">단지</th><th class="num">판매중 매물</th><th>마지막 수집</th><th></th></tr></thead>
+        <tbody id="rg-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 2. 단지 관리 -->
+<section data-tab="complexes" hidden>
+  <div class="panel">
+    <div class="filters">
+      <label class="field"><span>시도</span><select id="cx-sido"></select></label>
+      <label class="field"><span>시군구</span><select id="cx-sigungu"></select></label>
+      <label class="field"><span>동</span><select id="cx-dong"></select></label>
+      <label class="field"><span>단지명</span><input type="text" id="cx-q" placeholder="예: 푸르지오"></label>
+      <label class="field"><span>최소 세대수</span><input type="number" id="cx-min-hh" min="0" step="100" placeholder="500"></label>
+      <button id="cx-import" disabled title="동을 고르면 쓸 수 있습니다">이 동 단지 다시 불러오기</button>
+      <button id="cx-details" class="primary" disabled>세대수·사용승인 불러오기</button>
+    </div>
+    <p class="hint" id="cx-details-hint">네이버 단지 목록에는 세대수·사용승인이 없어서, 단지마다 Chrome으로 따로 받아 옵니다(단지당 약 3초). 지금 필터에 해당하고 세대수가 비어 있는 단지만 받습니다. 받은 세대수가 200세대 미만이면 단지를 자동으로 삭제합니다(이름에 '도시형'이 들어간 단지도 자동 삭제).</p>
+    <div id="cx-job" hidden>
+      <div class="bar"><div id="cx-job-bar"></div></div>
+      <p class="hint" id="cx-job-text"></p>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>단지 <span class="sub" id="cx-count"></span></h2></div>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>단지</th><th>지역</th><th class="num">세대수</th><th>사용승인</th><th class="num">판매중 매물</th><th class="num">최저 호가</th><th></th></tr></thead>
+        <tbody id="cx-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 3. 매물 수집 -->
+<section data-tab="fetch" hidden>
+  <div class="panel">
+    <div class="panel-head">
+      <h2>수집 조건</h2>
+      <p class="hint">동마다 Chrome 창으로 네이버 매물을 받습니다. 차단을 피하려고 동 사이에 5~9초 쉽니다.</p>
+    </div>
+    <div class="filters">
+      <label class="field"><span>시도</span><select id="ft-sido"></select></label>
+      <label class="field"><span>시군구</span><select id="ft-sigungu"></select></label>
+      <label class="field"><span>동</span><select id="ft-dong"></select></label>
+      <div class="field"><span>평형 (공급면적 기준)</span>
+        <div class="range"><input type="number" id="ft-min-py" value="20" min="0" max="200"> ~ <input type="number" id="ft-max-py" value="39" min="0" max="200"> 평</div>
+      </div>
+    </div>
+    <div>
+      <div class="panel-head">
+        <span class="sub" id="ft-cx-label">단지</span>
+        <label class="check"><input type="checkbox" id="ft-all" checked> 전체 단지</label>
+      </div>
+      <div class="chips" id="ft-complexes"></div>
+    </div>
+    <div class="panel-head">
+      <span id="ft-summary" class="sub"></span>
+      <button class="primary" id="ft-start">매물 수집</button>
+    </div>
+  </div>
+
+  <div class="panel" id="job-panel" hidden>
+    <div class="panel-head">
+      <h2><span id="job-kind">진행 상황</span> <span id="job-status"></span></h2>
+      <button id="job-cancel" class="danger small">중지</button>
+    </div>
+    <div class="bar"><div id="job-bar"></div></div>
+    <p class="hint" id="job-message"></p>
+    <div class="stats" id="job-stats"></div>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>동</th><th class="num">대상 단지</th><th>결과</th><th class="num" id="job-count-head">매물</th><th>메시지</th></tr></thead>
+        <tbody id="job-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>최근 수집 기록</h2>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>#</th><th>방식</th><th>시작</th><th>결과</th><th class="num">노출</th><th class="num">삭제 후보</th><th class="num">거래종결 추정</th><th class="num">재등록</th></tr></thead>
+        <tbody id="runs-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 4. 매물 조회 -->
+<section data-tab="listings" hidden>
+  <div class="panel">
+    <div class="filters">
+      <label class="field"><span>시도</span><select id="ls-sido"></select></label>
+      <label class="field"><span>시군구</span><select id="ls-sigungu"></select></label>
+      <label class="field"><span>동</span><select id="ls-dong"></select></label>
+      <label class="field"><span>단지</span><select id="ls-complex"></select></label>
+      <label class="field"><span>상태</span>
+        <select id="ls-status">
+          <option value="LIVE">판매중</option>
+          <option value="OFF_MARKET_CANDIDATE">삭제 후보</option>
+          <option value="OFF_MARKET">거래종결 추정</option>
+          <option value="ALL">전체</option>
+        </select>
+      </label>
+      <div class="field"><span>평형</span>
+        <div class="range"><input type="number" id="ls-min-py" min="0" placeholder="20"> ~ <input type="number" id="ls-max-py" min="0" placeholder="39"></div>
+      </div>
+      <div class="field"><span>호가 (만원)</span>
+        <div class="range"><input type="number" id="ls-min-price" min="0" step="1000" placeholder="10000"> ~ <input type="number" id="ls-max-price" min="0" step="1000" placeholder="50000"></div>
+      </div>
+      <label class="field"><span>정렬</span>
+        <select id="ls-sort">
+          <option value="price">호가 낮은 순</option>
+          <option value="price_desc">호가 높은 순</option>
+          <option value="pct">중앙값 대비 싼 순</option>
+          <option value="recent">새로 올라온 순</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="ls-bargain"> 급매만 (중앙값 −10% 이하)</label>
+    </div>
+    <p class="hint">중앙값은 같은 단지·같은 평형(전용면적 기준) 판매중 매물이 3건 이상일 때만 계산합니다. 1층 매물은 원래 싸게 나오므로 중앙값 대비 %에 +10%p를 더해 판정합니다. "저/25"처럼 층이 구간으로만 적힌 매물은 보정하지 않습니다.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <h2>매물 <span class="sub" id="ls-count"></span></h2>
+      <div class="pager"><button class="small" id="ls-prev">이전</button><span class="sub" id="ls-page"></span><button class="small" id="ls-next">다음</button></div>
+    </div>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>단지</th><th>동 · 층</th><th>평형</th><th class="num">호가</th><th class="num">중앙값</th><th class="num">대비</th><th class="num">호가 변동</th><th>상태</th><th>처음 본 날</th><th>특징</th><th></th></tr></thead>
+        <tbody id="ls-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</div></main>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (res.status === 204) return null;
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.message || `요청 실패 (${res.status})`);
+  return body;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 4000);
+}
+
+/** 만원 → "15억 3,000" */
+function won(v) {
+  if (v == null) return "–";
+  const eok = Math.floor(v / 10000), man = v % 10000;
+  if (eok === 0) return `${man.toLocaleString()}만`;
+  return man === 0 ? `${eok}억` : `${eok}억 ${man.toLocaleString()}`;
+}
+const day = (s) => (s ? s.slice(0, 10) : "–");
+const statusPill = {
+  ACTIVE: '<span class="pill good">판매중</span>',
+  RELISTED: '<span class="pill accent">재등록</span>',
+  OFF_MARKET_CANDIDATE: '<span class="pill warn">삭제 후보</span>',
+  OFF_MARKET: '<span class="pill">거래종결 추정</span>',
+};
+const resultPill = (r) => ({
+  OK: '<span class="pill good">성공</span>', DONE: '<span class="pill good">완료</span>',
+  PARTIAL: '<span class="pill warn">일부 성공</span>', BLOCKED: '<span class="pill bad">차단</span>',
+  ABUSE_STOPPED: '<span class="pill bad">차단</span>', FAILED: '<span class="pill bad">실패</span>',
+  RUNNING: '<span class="pill accent">진행 중</span>', WAITING: '<span class="pill">대기</span>',
+  SKIPPED: '<span class="pill">건너뜀</span>', CANCELLED: '<span class="pill warn">중지됨</span>',
+}[r] || `<span class="pill">${esc(r)}</span>`);
+
+function fillSelect(sel, items, { all = "전체", value, label } = {}) {
+  const keep = sel.value;
+  sel.innerHTML = (all ? `<option value="">${all}</option>` : "") +
+    items.map((it) => `<option value="${esc(value(it))}">${esc(label(it))}</option>`).join("");
+  if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+}
+
+/* ---------- 등록된 지역으로 시도 → 시군구 → 동 연쇄 선택 ---------- */
+let regionsCache = [];
+async function loadRegions() {
+  regionsCache = await api("/api/regions");
+  return regionsCache;
+}
+function cascade(prefix, onChange) {
+  const sido = $(`${prefix}-sido`), sigungu = $(`${prefix}-sigungu`), dong = $(`${prefix}-dong`);
+  const uniq = (arr) => [...new Set(arr)];
+  function refresh() {
+    fillSelect(sido, uniq(regionsCache.map((r) => r.sido)), { value: (x) => x, label: (x) => x });
+    const inSido = regionsCache.filter((r) => !sido.value || r.sido === sido.value);
+    fillSelect(sigungu, uniq(inSido.map((r) => r.sigungu)), { value: (x) => x, label: (x) => x });
+    if (dong) {
+      const inSgg = inSido.filter((r) => !sigungu.value || r.sigungu === sigungu.value);
+      fillSelect(dong, inSgg, { value: (r) => r.cortarNo, label: (r) => (sigungu.value ? r.dong : `${r.sigungu} ${r.dong}`) });
+    }
+  }
+  sido.addEventListener("change", () => { sigungu.value = ""; if (dong) dong.value = ""; refresh(); onChange(); });
+  sigungu.addEventListener("change", () => { if (dong) dong.value = ""; refresh(); onChange(); });
+  dong?.addEventListener("change", onChange);
+  return {
+    refresh,
+    params: () => ({ sido: sido.value, sigungu: sigungu.value, cortarNo: dong?.value || "" }),
+    set(p) { sido.value = p.sido || ""; refresh(); sigungu.value = p.sigungu || ""; refresh(); if (dong) dong.value = p.cortarNo || ""; },
+  };
+}
+const qs = (obj) => new URLSearchParams(Object.entries(obj).filter(([, v]) => v !== "" && v != null && v !== false)).toString();
+
+/* ---------- 1. 지역 관리 ---------- */
+const nr = { sido: $("nr-sido"), sigungu: $("nr-sigungu"), dongs: $("nr-dongs") };
+async function initNaverPicker() {
+  try {
+    const sidos = await api("/api/naver/regions");
+    fillSelect(nr.sido, sidos, { all: "시도 선택", value: (r) => r.cortarNo, label: (r) => r.name });
+  } catch (e) { toast(e.message); }
+}
+nr.sido.addEventListener("change", async () => {
+  nr.sigungu.disabled = true; $("nr-dongs-box").hidden = true; $("nr-add").disabled = true;
+  if (!nr.sido.value) return;
+  const list = await api(`/api/naver/regions?parent=${nr.sido.value}`).catch((e) => (toast(e.message), []));
+  fillSelect(nr.sigungu, list, { all: "시군구 선택", value: (r) => r.cortarNo, label: (r) => r.name });
+  nr.sigungu.disabled = false;
+});
+nr.sigungu.addEventListener("change", async () => {
+  $("nr-dongs-box").hidden = true; $("nr-add").disabled = true;
+  if (!nr.sigungu.value) return;
+  const list = await api(`/api/naver/regions?parent=${nr.sigungu.value}`).catch((e) => (toast(e.message), []));
+  const registered = new Set(regionsCache.map((r) => r.cortarNo));
+  nr.dongs.innerHTML = list.map((r) => registered.has(r.cortarNo)
+    ? `<span class="chip done" title="이미 등록됨">${esc(r.name)} ✓</span>`
+    : `<label class="chip"><input type="checkbox" value="${esc(r.cortarNo)}"> ${esc(r.name)}</label>`).join("");
+  $("nr-dongs-label").textContent = `${nr.sigungu.selectedOptions[0].text} · ${list.length}개 동 (${list.filter((r) => registered.has(r.cortarNo)).length}개 등록됨)`;
+  $("nr-all").checked = false;
+  $("nr-dongs-box").hidden = false;
+  updateAddButton();
+});
+nr.dongs.addEventListener("change", updateAddButton);
+$("nr-all").addEventListener("change", (e) => { nr.dongs.querySelectorAll("input").forEach((i) => (i.checked = e.target.checked)); updateAddButton(); });
+function updateAddButton() {
+  const n = nr.dongs.querySelectorAll("input:checked").length;
+  $("nr-add").disabled = n === 0;
+  $("nr-add").textContent = n ? `선택한 ${n}개 동 등록` : "선택한 동 등록";
+}
+$("nr-add").addEventListener("click", async () => {
+  const cortarNos = [...nr.dongs.querySelectorAll("input:checked")].map((i) => i.value);
+  const btn = $("nr-add");
+  btn.disabled = true; btn.textContent = "등록 중…";
+  try {
+    const r = await api("/api/regions", { method: "POST", body: JSON.stringify({ cortarNos, importComplexes: $("nr-import").checked }) });
+    toast(`${r.added.length}개 동 등록, 단지 ${r.complexesAdded}개 추가` + (r.failed.length ? ` · 실패 ${r.failed.length}개` : ""));
+    await loadRegions();
+    refreshAllCascades();
+    renderRegions();
+    nr.sigungu.dispatchEvent(new Event("change"));
+  } catch (e) { toast(e.message); updateAddButton(); }
+});
+
+const rgCascade = cascade("rg", () => renderRegions());
+function renderRegions() {
+  const { sido, sigungu } = rgCascade.params();
+  const rows = regionsCache.filter((r) => (!sido || r.sido === sido) && (!sigungu || r.sigungu === sigungu));
+  $("rg-count").textContent = `${rows.length}개`;
+  $("rg-body").innerHTML = rows.length ? rows.map((r) => `
+    <tr>
+      <td><b>${esc(r.dong)}</b> <span class="sub">${esc(r.sido)} ${esc(r.sigungu)}</span></td>
+      <td class="sub">${esc(r.cortarNo)}</td>
+      <td class="num">${r.complexCount}</td>
+      <td class="num">${r.listingCount.toLocaleString()}</td>
+      <td class="sub">${day(r.lastFetchedAt)}</td>
+      <td>
+        <button class="small" data-import="${esc(r.cortarNo)}">단지 불러오기</button>
+        <button class="small" data-go-complexes="${esc(r.cortarNo)}">단지 보기</button>
+        <button class="small danger" data-del-region="${esc(r.cortarNo)}" ${r.complexCount ? "disabled title=\"단지가 있는 동은 지울 수 없습니다\"" : ""}>삭제</button>
+      </td>
+    </tr>`).join("") : `<tr><td colspan="6" class="empty">등록된 동이 없습니다. 위에서 동을 추가하세요.</td></tr>`;
+}
+$("rg-body").addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.import) {
+    b.disabled = true; b.textContent = "불러오는 중…";
+    try { const r = await api(`/api/regions/${b.dataset.import}/complexes/import`, { method: "POST" }); toast(`새 단지 ${r.added}개 추가`); }
+    catch (err) { toast(err.message); }
+    await loadRegions(); renderRegions();
+  } else if (b.dataset.goComplexes) {
+    const r = regionsCache.find((x) => x.cortarNo === b.dataset.goComplexes);
+    cxCascade.set(r); location.hash = "complexes"; loadComplexes();
+  } else if (b.dataset.delRegion) {
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "정말 삭제"; return; }
+    try { await api(`/api/regions/${b.dataset.delRegion}`, { method: "DELETE" }); toast("동을 삭제했습니다"); }
+    catch (err) { toast(err.message); }
+    await loadRegions(); refreshAllCascades(); renderRegions();
+  }
+});
+
+/* ---------- 2. 단지 관리 ---------- */
+const cxCascade = cascade("cx", () => { $("cx-import").disabled = !$("cx-dong").value; loadComplexes(); });
+let cxTimer;
+["cx-q", "cx-min-hh"].forEach((id) => $(id).addEventListener("input", () => { clearTimeout(cxTimer); cxTimer = setTimeout(loadComplexes, 300); }));
+async function loadComplexes() {
+  $("cx-import").disabled = !$("cx-dong").value;
+  const rows = await api(`/api/complexes?${qs({ ...cxCascade.params(), q: $("cx-q").value, minHouseholds: $("cx-min-hh").value })}`).catch((e) => (toast(e.message), []));
+  $("cx-count").textContent = `${rows.length}개`;
+  cxMissing = rows.filter((c) => c.households == null).length;
+  updateDetailsButton();
+  $("cx-body").innerHTML = rows.length ? rows.map((c) => `
+    <tr>
+      <td><a href="https://fin.land.naver.com/complexes/${esc(c.complexNo)}" target="_blank" rel="noopener">${esc(c.name)}</a> <span class="sub">${esc(c.complexNo)}</span></td>
+      <td class="sub">${esc(c.sigungu)} ${esc(c.dong)}</td>
+      <td class="num">${c.households ? c.households.toLocaleString() : "–"}</td>
+      <td class="sub">${esc(c.approvedYear || "–")}</td>
+      <td class="num">${c.listingCount}</td>
+      <td class="num">${won(c.minPrice)}</td>
+      <td>
+        <button class="small" data-listings="${esc(c.complexNo)}" data-cortar="${esc(c.cortarNo)}" ${c.listingCount ? "" : "disabled"}>매물 보기</button>
+        <button class="small danger" data-del-complex="${esc(c.complexNo)}" ${c.listingCount ? "disabled title=\"매물이 있는 단지는 지울 수 없습니다\"" : ""}>삭제</button>
+      </td>
+    </tr>`).join("") : `<tr><td colspan="7" class="empty">조건에 맞는 단지가 없습니다. 지역 관리에서 동을 등록하고 단지를 불러오세요.</td></tr>`;
+}
+let cxMissing = 0;
+function updateDetailsButton() {
+  const b = $("cx-details");
+  b.disabled = cxMissing === 0 || jobRunning;
+  const minutes = Math.max(1, Math.round((cxMissing * 3) / 60));
+  b.textContent = cxMissing ? `세대수·사용승인 불러오기 (${cxMissing}개 · 약 ${minutes}분)` : "세대수·사용승인 모두 있음";
+}
+$("cx-details").addEventListener("click", async () => {
+  const p = cxCascade.params();
+  const body = { sido: p.sido || null, sigungu: p.sigungu || null, cortarNo: p.cortarNo || null, onlyMissing: true };
+  try { await api("/api/complexes/details", { method: "POST", body: JSON.stringify(body) }); toast("세대수·사용승인을 받기 시작했습니다. Chrome 창이 뜹니다."); pollJob(); }
+  catch (e) { toast(e.message); }
+});
+$("cx-import").addEventListener("click", async () => {
+  const b = $("cx-import"); b.disabled = true;
+  try { const r = await api(`/api/regions/${$("cx-dong").value}/complexes/import`, { method: "POST" }); toast(`새 단지 ${r.added}개 추가`); }
+  catch (e) { toast(e.message); }
+  await loadRegions(); loadComplexes();
+});
+$("cx-body").addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.listings) {
+    const r = regionsCache.find((x) => x.cortarNo === b.dataset.cortar);
+    lsCascade.set(r);
+    await loadListingComplexes();
+    $("ls-complex").value = b.dataset.listings;
+    location.hash = "listings"; lsOffset = 0; loadListings();
+  } else if (b.dataset.delComplex) {
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "정말 삭제"; return; }
+    try { await api(`/api/complexes/${b.dataset.delComplex}`, { method: "DELETE" }); toast("단지를 삭제했습니다"); }
+    catch (err) { toast(err.message); }
+    loadComplexes();
+  }
+});
+
+/* ---------- 3. 매물 수집 ---------- */
+let ftComplexes = [];
+const ftCascade = cascade("ft", () => loadFetchComplexes());
+async function loadFetchComplexes() {
+  const p = ftCascade.params();
+  if (!p.sido && !p.sigungu && !p.cortarNo) {
+    ftComplexes = [];
+    $("ft-complexes").innerHTML = `<span class="sub">시도·시군구·동 중 하나 이상을 고르세요.</span>`;
+    updateFetchSummary();
+    return;
+  }
+  ftComplexes = await api(`/api/complexes?${qs(p)}`).catch((e) => (toast(e.message), []));
+  const all = $("ft-all").checked;
+  $("ft-complexes").innerHTML = ftComplexes.length ? ftComplexes.map((c) => `
+    <label class="chip"><input type="checkbox" value="${esc(c.complexNo)}" ${all ? "checked" : ""}> ${esc(c.name)}
+      <span class="sub">${c.households ? c.households.toLocaleString() + "세대" : esc(c.dong)}</span></label>`).join("")
+    : `<span class="sub">이 조건에는 등록된 단지가 없습니다.</span>`;
+  updateFetchSummary();
+}
+$("ft-all").addEventListener("change", (e) => { $("ft-complexes").querySelectorAll("input").forEach((i) => (i.checked = e.target.checked)); updateFetchSummary(); });
+$("ft-complexes").addEventListener("change", () => {
+  const boxes = [...$("ft-complexes").querySelectorAll("input")];
+  $("ft-all").checked = boxes.length > 0 && boxes.every((i) => i.checked);
+  updateFetchSummary();
+});
+function selectedFetchComplexes() {
+  return [...$("ft-complexes").querySelectorAll("input:checked")].map((i) => i.value);
+}
+function updateFetchSummary() {
+  const picked = new Set(selectedFetchComplexes());
+  const chosen = ftComplexes.filter((c) => picked.has(c.complexNo));
+  const dongs = new Set(chosen.map((c) => c.cortarNo)).size;
+  $("ft-cx-label").textContent = `단지 ${chosen.length} / ${ftComplexes.length}개`;
+  // 단지당 약 3~5초, 동 사이 평균 7초
+  const minutes = Math.max(1, Math.round((chosen.length * 4 + Math.max(0, dongs - 1) * 7) / 60));
+  $("ft-summary").textContent = chosen.length ? `${dongs}개 동, ${chosen.length}개 단지 · 예상 약 ${minutes}분` : "수집할 단지를 고르세요.";
+  $("ft-start").disabled = chosen.length === 0 || jobRunning;
+}
+$("ft-start").addEventListener("click", async () => {
+  const p = ftCascade.params();
+  const complexNos = $("ft-all").checked ? [] : selectedFetchComplexes();
+  const body = { ...p, sido: p.sido || null, sigungu: p.sigungu || null, cortarNo: p.cortarNo || null, complexNos,
+                 minPyeong: Number($("ft-min-py").value || 0), maxPyeong: Number($("ft-max-py").value || 200) };
+  try { await api("/api/fetch", { method: "POST", body: JSON.stringify(body) }); toast("수집을 시작했습니다. Chrome 창이 뜹니다."); pollJob(); }
+  catch (e) { toast(e.message); }
+});
+$("job-cancel").addEventListener("click", async () => { const r = await api("/api/fetch/cancel", { method: "POST" }); toast(r.message); });
+
+let jobRunning = false, pollTimer;
+const KIND = { LISTINGS: "매물 수집", DETAILS: "세대수·사용승인" };
+async function pollJob() {
+  clearTimeout(pollTimer);
+  const job = await api("/api/fetch").catch(() => null);
+  const wasRunning = jobRunning;
+  jobRunning = job?.status === "RUNNING";
+  renderJob(job);
+  updateFetchSummary();
+  updateDetailsButton();
+  if (jobRunning) {
+    pollTimer = setTimeout(pollJob, 2000);
+  } else if (wasRunning) {
+    toast(job?.kind === "DETAILS" ? (job.message || "단지 정보 받기가 끝났습니다") : "수집이 끝났습니다");
+    loadRuns(); await loadRegions(); renderRegions();
+    if (location.hash === "#complexes") loadComplexes();
+  }
+}
+function renderJob(job) {
+  $("job-badge").innerHTML = jobRunning ? `${KIND[job.kind] || "작업"} 중 · ${esc(job.current || "")} (${job.doneRegions}/${job.regions.length})` : "";
+  // 단지 관리 탭의 진행 줄 (세대수·사용승인 작업)
+  const detailJob = job && job.kind === "DETAILS";
+  $("cx-job").hidden = !detailJob;
+  if (detailJob) {
+    const total = job.regions.reduce((n, r) => n + r.complexCount, 0);
+    const done = job.regions.reduce((n, r) => n + (r.listings || 0), 0);
+    $("cx-job-bar").style.width = `${Math.round((done / Math.max(1, total)) * 100)}%`;
+    $("cx-job-text").innerHTML = `${resultPill(job.status)} ${done} / ${total}개 단지` +
+      (jobRunning ? ` · ${esc(job.current || "")}` : job.message ? ` · ${esc(job.message)}` : "");
+  }
+  if (!job) { $("job-panel").hidden = true; return; }
+  $("job-panel").hidden = false;
+  $("job-status").innerHTML = resultPill(job.status);
+  $("job-kind").textContent = `${KIND[job.kind] || "진행 상황"} #${job.id}`;
+  $("job-cancel").hidden = !jobRunning;
+  $("job-bar").style.width = `${Math.round((job.doneRegions / Math.max(1, job.regions.length)) * 100)}%`;
+  $("job-message").textContent = job.message || (jobRunning ? `${job.current || "준비 중"} 수집 중…` : `${day(job.finishedAt)} ${job.finishedAt?.slice(11, 16) || ""} 완료`);
+  const s = job.stats;
+  $("job-stats").innerHTML = s ? `
+    <div class="stat"><b>${s.newVisible.toLocaleString()}</b><span>이번에 보인 매물</span></div>
+    <div class="stat"><b>${s.candidateChanged}</b><span>삭제 후보로 바뀜</span></div>
+    <div class="stat"><b>${s.offMarketChanged}</b><span>거래종결 추정</span></div>
+    <div class="stat"><b>${s.relistedChanged}</b><span>재등록</span></div>
+    <div class="stat"><b>${job.saved.toLocaleString()}</b><span>저장</span></div>` : "";
+  $("job-count-head").textContent = job.kind === "DETAILS" ? "채운 단지" : "매물";
+  $("job-body").innerHTML = job.regions.map((r) => `
+    <tr><td>${esc(r.regionName)}</td><td class="num">${r.complexCount}</td><td>${resultPill(r.result)}</td>
+      <td class="num">${r.result === "OK" || job.kind === "DETAILS" ? r.listings : "–"}</td><td class="wrap-text">${esc(r.message || "")}</td></tr>`).join("");
+}
+async function loadRuns() {
+  const runs = await api("/api/runs").catch(() => []);
+  const label = { TARGETS: "대상 파일", DAEBANG: "대방현대1차", BOT: "광역 봇", WEB: "웹" };
+  $("runs-body").innerHTML = runs.length ? runs.map((r) => `
+    <tr><td class="sub">${r.id}</td><td>${esc(label[r.runner] || r.runner)}</td><td class="sub">${esc(r.startedAt.slice(0, 16).replace("T", " "))}</td>
+      <td>${resultPill(r.result)}</td><td class="num">${r.newVisible ?? "–"}</td><td class="num">${r.candidateChanged ?? "–"}</td>
+      <td class="num">${r.offMarketChanged ?? "–"}</td><td class="num">${r.relistedChanged ?? "–"}</td></tr>`).join("")
+    : `<tr><td colspan="8" class="empty">아직 수집 기록이 없습니다.</td></tr>`;
+}
+
+/* ---------- 4. 매물 조회 ---------- */
+const PAGE = 100;
+let lsOffset = 0;
+const lsCascade = cascade("ls", async () => { await loadListingComplexes(); lsOffset = 0; loadListings(); });
+async function loadListingComplexes() {
+  const p = lsCascade.params();
+  const list = p.sido || p.sigungu || p.cortarNo ? await api(`/api/complexes?${qs(p)}`).catch(() => []) : [];
+  fillSelect($("ls-complex"), list.filter((c) => c.listingCount > 0), { value: (c) => c.complexNo, label: (c) => `${c.name} (${c.listingCount})` });
+}
+["ls-complex", "ls-status", "ls-sort", "ls-bargain"].forEach((id) => $(id).addEventListener("change", () => { lsOffset = 0; loadListings(); }));
+let lsTimer;
+["ls-min-py", "ls-max-py", "ls-min-price", "ls-max-price"].forEach((id) =>
+  $(id).addEventListener("input", () => { clearTimeout(lsTimer); lsTimer = setTimeout(() => { lsOffset = 0; loadListings(); }, 400); }));
+$("ls-prev").addEventListener("click", () => { lsOffset = Math.max(0, lsOffset - PAGE); loadListings(); });
+$("ls-next").addEventListener("click", () => { lsOffset += PAGE; loadListings(); });
+
+async function loadListings() {
+  const params = {
+    ...lsCascade.params(), complexNo: $("ls-complex").value, status: $("ls-status").value,
+    minPyeong: $("ls-min-py").value, maxPyeong: $("ls-max-py").value,
+    minPrice: $("ls-min-price").value, maxPrice: $("ls-max-price").value,
+    bargainOnly: $("ls-bargain").checked, sort: $("ls-sort").value, limit: PAGE, offset: lsOffset,
+  };
+  const page = await api(`/api/listings?${qs(params)}`).catch((e) => (toast(e.message), { total: 0, rows: [] }));
+  $("ls-count").textContent = `${page.total.toLocaleString()}건`;
+  const pages = Math.max(1, Math.ceil(page.total / PAGE));
+  $("ls-page").textContent = `${Math.floor(lsOffset / PAGE) + 1} / ${pages}`;
+  $("ls-prev").disabled = lsOffset === 0;
+  $("ls-next").disabled = lsOffset + PAGE >= page.total;
+  $("ls-body").innerHTML = page.rows.length ? page.rows.map((l) => {
+    const pct = l.diffPct == null ? "–"
+      : `<span class="${l.diffPct <= -10 ? "down" : l.diffPct > 0 ? "up" : ""}">${l.diffPct > 0 ? "+" : ""}${l.diffPct.toFixed(1)}%</span>` +
+        (l.floorAdjustPct ? `<div class="sub" title="1층은 원래 싸게 나와 ${l.floorAdjustPct}%p를 더했습니다">1층 보정 +${l.floorAdjustPct}%p (원래 ${l.rawDiffPct.toFixed(1)}%)</div>` : "");
+    const change = l.firstPrice && l.firstPrice !== l.price
+      ? `<span class="${l.price < l.firstPrice ? "down" : "up"}">${l.price < l.firstPrice ? "▼" : "▲"} ${won(Math.abs(l.firstPrice - l.price))}</span>` : "";
+    return `<tr>
+      <td><b>${esc(l.complexName)}</b><div class="sub">${esc(l.regionName)}</div></td>
+      <td>${esc(l.buildingName || "–")} · ${esc(l.floor || "–")}</td>
+      <td>${l.pyeong}평 <span class="sub">전용 ${Math.round(l.exclusiveSqm)}㎡</span></td>
+      <td class="num"><b>${won(l.price)}</b></td>
+      <td class="num sub" title="${l.medianPeers ?? 0}건 기준">${won(l.medianPrice)}</td>
+      <td class="num">${pct}${l.diffPct != null && l.diffPct <= -10 ? ' <span class="pill good">급매</span>' : ""}</td>
+      <td class="num">${change}</td>
+      <td>${statusPill[l.status] || esc(l.status)}</td>
+      <td class="sub">${day(l.firstSeenAt)}</td>
+      <td class="wrap-text">${esc(l.featureDesc)}</td>
+      <td><a href="${esc(l.url)}" target="_blank" rel="noopener">네이버</a></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="11" class="empty">조건에 맞는 매물이 없습니다.</td></tr>`;
+}
+
+/* ---------- 탭 이동 ---------- */
+const TABS = ["regions", "complexes", "fetch", "listings"];
+function showTab() {
+  const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "regions";
+  document.querySelectorAll("section[data-tab]").forEach((s) => (s.hidden = s.dataset.tab !== tab));
+  document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  if (tab === "complexes") loadComplexes();
+  if (tab === "fetch") { loadFetchComplexes(); loadRuns(); }
+  if (tab === "listings") loadListings();
+}
+window.addEventListener("hashchange", showTab);
+
+function refreshAllCascades() { [rgCascade, cxCascade, ftCascade, lsCascade].forEach((c) => c.refresh()); }
+
+(async function boot() {
+  await loadRegions().catch((e) => toast(e.message));
+  refreshAllCascades();
+  renderRegions();
+  initNaverPicker();
+  showTab();
+  pollJob();
+})();
+</script>
+</body>
+</html>

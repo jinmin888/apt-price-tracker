@@ -1,6 +1,9 @@
 package me.aptprice.util
 
-import me.aptprice.repository.FileDataRepository
+import me.aptprice.repository.ListingRepository
+import me.aptprice.repository.RegionResult
+import me.aptprice.repository.RunResult
+import me.aptprice.repository.RunStats
 import me.aptprice.service.NaverService
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -13,7 +16,7 @@ import java.time.LocalDateTime
 @ConditionalOnProperty(name = ["daebang.enabled"], havingValue = "true")
 class DaebangHyundaiRunner(
     private val naverService: NaverService,
-    private val repository: FileDataRepository,
+    private val repository: ListingRepository,
     @Value("\${daebang.target-complex-no:368}") private val targetComplexNo: String,
     @Value("\${daebang.target-complex-name:대방현대1차}") private val targetComplexName: String,
     @Value("\${daebang.region-name:서울동작_대방동}") private val regionName: String,
@@ -25,6 +28,17 @@ class DaebangHyundaiRunner(
     private val log = LoggerFactory.getLogger(javaClass)
 
     override fun run(vararg args: String) {
+        repository.registerRegions(mapOf(regionName to cortarNo))
+        repository.startRun("DAEBANG")
+        try {
+            collect()
+        } catch (e: Exception) {
+            repository.finishRun(RunResult.FAILED)
+            throw e
+        }
+    }
+
+    private fun collect() {
         val now = LocalDateTime.now().toString()
         val normalizedTarget = normalizeName(targetComplexName)
         val fetched = naverService.fetchListings(regionName, cortarNo)
@@ -59,6 +73,11 @@ class DaebangHyundaiRunner(
             offMarketConfirmMissCount = offMarketConfirmMissCount,
         )
         repository.saveAll(merged.mergedListings)
+        repository.recordRegionResult(regionName, RegionResult.OK, targetListings.size)
+        repository.finishRun(
+            RunResult.OK,
+            RunStats(merged.newVisibleCount, merged.offMarketCandidateChanged, merged.offMarketChanged, merged.relistedChanged),
+        )
 
         log.info(
             "대방현대1차 수집 완료 - 현재 노출: {}, 삭제 후보 전환: {}, 거래종결 추정 전환: {}, 재등록 전환: {}, 전체 저장: {}",

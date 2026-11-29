@@ -1,0 +1,10 @@
+.git
+.gradle
+.kotlin
+.claude
+build
+node_modules
+data
+pages
+docs
+*.md

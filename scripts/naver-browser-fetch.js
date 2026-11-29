@@ -27,10 +27,47 @@ function send(obj) {
 }
 
 async function ensureBrowser() {
-  if (browser) return;
+  // 창이나 탭이 닫혔으면(사용자가 닫았거나 Chrome이 죽은 경우) 새로 띄운다.
+  if (browser && browser.isConnected() && page && !page.isClosed()) return;
+  if (browser && browser.isConnected()) {
+    try { await browser.close(); } catch (e) {}
+  }
   browser = await chromium.launch({ channel: CHANNEL, headless: false });
   const ctx = await browser.newContext({ locale: 'ko-KR' });
   page = await ctx.newPage();
+}
+
+// 단지 기본 정보(세대수, 사용승인일). 매물 조회와 같은 이유로 단지 페이지 커밋 직후 조회한다.
+async function handleComplexInfo(req) {
+  await ensureBrowser();
+  const complexNo = String(req.complexNo);
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await page.goto('https://fin.land.naver.com/complexes/' + complexNo, { waitUntil: 'commit', timeout: 25000 });
+      const r = await page.evaluate(async (no) => {
+        const res = await fetch('/front-api/v1/complex?complexNumber=' + no, { credentials: 'include' });
+        return { status: res.status, text: await res.text() };
+      }, complexNo);
+      if (r.status === 429) return { id: req.id, complexNo, error: 'TOO_MANY_REQUESTS', blocked: true };
+      if (r.status !== 200) return { id: req.id, complexNo, error: 'HTTP ' + r.status };
+      const result = (JSON.parse(r.text) || {}).result || {};
+      return {
+        id: req.id,
+        complexNo,
+        info: {
+          name: result.name || null,
+          households: result.totalHouseholdNumber ?? null,
+          useApprovalDate: result.useApprovalDate || null,
+        },
+      };
+    } catch (e) {
+      lastErr = e;
+      if (page.isClosed()) await ensureBrowser();
+      else await page.waitForTimeout(800);
+    }
+  }
+  return { id: req.id, complexNo, error: 'complex-info-failed: ' + (lastErr && lastErr.message) };
 }
 
 // 단지 페이지 컨텍스트에서 단일 페이지 조회.
@@ -64,13 +101,15 @@ async function fetchPage(complexNo, order, tradeType, pageSize, lastInfo, seed) 
       }, { api: API, complexNo, order, tradeType, pageSize, lastInfo, seed });
     } catch (e) {
       lastErr = e; // 리다이렉트로 컨텍스트가 파괴된 경우 재시도
-      await page.waitForTimeout(800);
+      if (page.isClosed()) await ensureBrowser();
+      else await page.waitForTimeout(800);
     }
   }
   return { status: -1, text: 'fetch-failed: ' + (lastErr && lastErr.message) };
 }
 
 async function handle(req) {
+  if (req.op === 'complexInfo') return handleComplexInfo(req);
   const orders = (req.orders && req.orders.length) ? req.orders : ['PRICE_ASC'];
   const maxPages = Math.max(1, req.maxPages || 1);
   const pageSize = Math.min(30, Math.max(1, req.pageSize || 30));

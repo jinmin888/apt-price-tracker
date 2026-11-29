@@ -2,7 +2,11 @@ package me.aptprice.util
 
 import me.aptprice.model.Listing
 import me.aptprice.model.MarketStatus
-import me.aptprice.repository.FileDataRepository
+import me.aptprice.repository.ListingRepository
+import me.aptprice.repository.RegionResult
+import me.aptprice.repository.RunProgress
+import me.aptprice.repository.RunResult
+import me.aptprice.repository.RunStats
 import me.aptprice.service.AbuseBlockedException
 import me.aptprice.service.NaverService
 import me.aptprice.service.RegionFetchFailedException
@@ -20,7 +24,7 @@ import kotlin.random.Random
 @ConditionalOnProperty(name = ["bot.enabled"], havingValue = "true", matchIfMissing = true)
 class BotRunner(
     private val naverService: NaverService, // 서비스 교체
-    private val repository: FileDataRepository,
+    private val repository: ListingRepository,
     private val notifier: TeamsNotifierService,
     @Value("\${bot.safe.max-regions-per-run:0}") private val maxRegionsPerRun: Int,
     @Value("\${bot.safe.rotate-start-by-day:true}") private val rotateStartByDay: Boolean,
@@ -42,7 +46,29 @@ class BotRunner(
     private val log = LoggerFactory.getLogger(javaClass)
     private val random = Random(System.currentTimeMillis())
 
+    // DB 실행 기록용: persistRunProgress()의 마지막 사유와 병합 통계
+    private var lastProgressReason: String = "UNKNOWN"
+    private var lastRunStats: RunStats? = null
+
     override fun run(vararg args: String) {
+        repository.startRun("BOT")
+        try {
+            runCollection()
+            repository.finishRun(runResultOf(lastProgressReason), lastRunStats)
+        } catch (e: Exception) {
+            repository.finishRun(RunResult.FAILED, lastRunStats)
+            throw e
+        }
+    }
+
+    private fun runResultOf(reason: String): RunResult = when {
+        reason == "SUCCESS" -> RunResult.OK
+        reason.startsWith("ABUSE") -> RunResult.ABUSE_STOPPED
+        reason.endsWith("NO_SUCCESS") -> RunResult.FAILED
+        else -> RunResult.PARTIAL
+    }
+
+    private fun runCollection() {
         val targetRegions = listOf(
             // 1) 수원시 (영통구, 광교, 화서)
             mapOf("name" to "수원_매탄동", "code" to "4111710100"),
@@ -257,6 +283,8 @@ class BotRunner(
             effectiveOffset
         )
 
+        // DB 저장소는 처음 보는 동을 자동 등록하고, 불러온 매물의 regionName을 아래 이름으로 맞춘다.
+        repository.registerRegions(targetRegions.associate { it["name"]!! to it["code"]!! })
         val oldData = repository.loadAll()
         val allNewListings = mutableListOf<Listing>()
         val successfulRegions = mutableSetOf<String>()
@@ -281,9 +309,10 @@ class BotRunner(
         }
 
         fun persistRunProgress(reason: String, blockedRegion: String? = null) {
+            lastProgressReason = reason
             if (!saveRunProgressEnabled || totalRegions <= 0) return
             repository.saveRunProgress(
-                FileDataRepository.RunProgress(
+                RunProgress(
                     nextStartRegionOffset = ((nextStartOffset % totalRegions) + totalRegions) % totalRegions,
                     totalRegions = totalRegions,
                     lastRunAt = LocalDateTime.now().toString(),
@@ -318,6 +347,7 @@ class BotRunner(
 
             allNewListings.addAll(filtered)
             successfulRegions.add(regionName)
+            repository.recordRegionResult(regionName, RegionResult.OK, listings.size)
 
             val checkpointNow = LocalDateTime.now().toString()
             val checkpoint = buildMergeResult(oldData, allNewListings, successfulRegions, checkpointNow)
@@ -514,6 +544,12 @@ class BotRunner(
         }
 
         repository.saveAll(mergeResult.mergedListings)
+        lastRunStats = RunStats(
+            mergeResult.newVisibleCount,
+            mergeResult.offMarketCandidateChanged,
+            mergeResult.offMarketChanged,
+            mergeResult.relistedChanged,
+        )
         val activeCount = mergeResult.mergedListings.count { it.status == MarketStatus.ACTIVE || it.status == MarketStatus.RELISTED }
         val candidateCount = mergeResult.mergedListings.count { it.status == MarketStatus.OFF_MARKET_CANDIDATE }
         val offMarketCount = mergeResult.mergedListings.count { it.status == MarketStatus.OFF_MARKET }

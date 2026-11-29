@@ -84,6 +84,46 @@ class BrowserArticleFetcher(private val objectMapper: ObjectMapper) {
         Runtime.getRuntime().addShutdownHook(Thread { stop() })
     }
 
+    data class ComplexDetail(val name: String?, val households: Int?, val useApprovalDate: String?)
+
+    /**
+     * 단지 기본 정보(세대수·사용승인일). fin.land 단지 API도 브라우저 컨텍스트에서만 응답한다.
+     * @throws AbuseBlockedException WAF 차단(429) 시
+     * @throws RegionFetchFailedException 헬퍼 오류/타임아웃 시
+     */
+    @Synchronized
+    fun fetchComplexDetail(complexNo: String): ComplexDetail {
+        ensureStarted()
+        val id = nextId++
+        val req = objectMapper.createObjectNode().apply {
+            put("id", id)
+            put("op", "complexInfo")
+            put("complexNo", complexNo)
+        }
+        val w = writer ?: throw RegionFetchFailedException("브라우저 헬퍼 미기동")
+        w.write(objectMapper.writeValueAsString(req))
+        w.write("\n")
+        w.flush()
+
+        val line = readLineWithin(reader!!, requestTimeoutMs)
+            ?: run { stop(); throw RegionFetchFailedException("브라우저 헬퍼 응답 타임아웃(complex=$complexNo)") }
+        val res = objectMapper.readTree(line)
+        if (res.get("blocked")?.asBoolean(false) == true) {
+            throw AbuseBlockedException("단지 정보 조회 중 차단(429) 감지 complex=$complexNo")
+        }
+        val error = res.get("error")
+        if (error != null && !error.isNull) {
+            throw RegionFetchFailedException("단지 정보 조회 실패(complex=$complexNo): ${error.asString("")}")
+        }
+        val info = res.get("info") ?: throw RegionFetchFailedException("단지 정보 응답 없음(complex=$complexNo)")
+        fun text(field: String) = info.get(field)?.takeUnless { it.isNull }?.asString("")?.ifBlank { null }
+        return ComplexDetail(
+            name = text("name"),
+            households = info.get("households")?.takeIf { it.isNumber }?.asInt(),
+            useApprovalDate = text("useApprovalDate"),
+        )
+    }
+
     /**
      * 단지 하나의 매물 원본 응답들(front-api JSON 문자열 목록)을 반환.
      * @throws AbuseBlockedException WAF 차단(429) 시

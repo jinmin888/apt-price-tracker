@@ -2,13 +2,28 @@ spring:
   main:
     web-application-type: none
 
+# 매물 저장소: json(기본, data/apt-listings*.json) | sqlite(data/aptprice.db)
+storage:
+  type: json
+  sqlite:
+    path: data/aptprice.db
+    # 저장 후 기존 JSON도 같이 써서 대시보드·워크플로우를 그대로 쓴다.
+    export-json: true
+    # DB가 비어 있으면 첫 실행 때 기존 JSON 매물을 한 번 가져온다.
+    import-json-if-empty: true
+    # 이름에 이 단어가 들어간 단지는 등록하지 않고, DB에 있으면 지운다(쉼표로 여러 개).
+    # 매물·필터·실거래가 연결된 단지는 기록 보존을 위해 남긴다.
+    exclude-complex-keywords: 도시형
+    # 세대수가 이보다 적은 단지는 지운다. 세대수를 아직 모르는 단지는 남기고, 세대수를 불러올 때 판단한다. 0이면 끔.
+    min-households: 200
+
 bot:
   enabled: false
   safe:
     region-shard: 0
 
 daebang:
-  enabled: true
+  enabled: false
   target-complex-no: "368"
   target-complex-name: "대방현대1차"
   region-name: "서울동작_대방동"

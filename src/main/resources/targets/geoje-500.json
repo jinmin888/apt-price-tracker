@@ -1,0 +1,356 @@
+{
+  "description": "경남 거제시 500세대 이상 아파트 단지 수집 대상",
+  "source": "m.land complexListByCortarNo + fin.land front-api/v1/complex (2026-11-28 기준)",
+  "minHouseholds": 500,
+  "totalComplexes": 44,
+  "regions": [
+    {
+      "name": "경남거제_상동동",
+      "cortarNo": "4831011000",
+      "complexes": [
+        {
+          "no": "13810",
+          "name": "대동다숲",
+          "households": 1754,
+          "approvedYear": "2005"
+        },
+        {
+          "no": "141926",
+          "name": "더샵거제디클리브",
+          "households": 1288,
+          "approvedYear": "2024"
+        },
+        {
+          "no": "111832",
+          "name": "힐스테이트거제",
+          "households": 1041,
+          "approvedYear": "2018"
+        },
+        {
+          "no": "109556",
+          "name": "거제더샵블루시티",
+          "households": 988,
+          "approvedYear": "2017"
+        },
+        {
+          "no": "103739",
+          "name": "덕산베스트타운3차",
+          "households": 930,
+          "approvedYear": "2004"
+        },
+        {
+          "no": "100964",
+          "name": "거제신현에스케이뷰",
+          "households": 554,
+          "approvedYear": "2008"
+        },
+        {
+          "no": "103545",
+          "name": "벽산e-솔렌스힐1차",
+          "households": 546,
+          "approvedYear": "2013"
+        },
+        {
+          "no": "104532",
+          "name": "벽산e-솔렌스힐3차",
+          "households": 506,
+          "approvedYear": "2015"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_고현동",
+      "cortarNo": "4831010900",
+      "complexes": [
+        {
+          "no": "101000",
+          "name": "거제덕산베스트타운2차",
+          "households": 1566,
+          "approvedYear": "2003"
+        },
+        {
+          "no": "5908",
+          "name": "덕산베스트타운",
+          "households": 1512,
+          "approvedYear": "1998"
+        },
+        {
+          "no": "141160",
+          "name": "e편한세상거제유로스카이",
+          "households": 1113,
+          "approvedYear": "2023"
+        },
+        {
+          "no": "127572",
+          "name": "e편한세상거제유로아일랜드",
+          "households": 1049,
+          "approvedYear": "2022"
+        },
+        {
+          "no": "15276",
+          "name": "고현주공",
+          "households": 740,
+          "approvedYear": "1989"
+        },
+        {
+          "no": "111724",
+          "name": "스타힐스센트럴",
+          "households": 726,
+          "approvedYear": "2015"
+        },
+        {
+          "no": "5884",
+          "name": "고려5차",
+          "households": 539,
+          "approvedYear": "1997"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_장평동",
+      "cortarNo": "4831010800",
+      "complexes": [
+        {
+          "no": "125006",
+          "name": "거제장평포레나",
+          "households": 817,
+          "approvedYear": "2021"
+        },
+        {
+          "no": "16482",
+          "name": "장평성원",
+          "households": 795,
+          "approvedYear": "1995"
+        },
+        {
+          "no": "106386",
+          "name": "덕산아내1차",
+          "households": 744,
+          "approvedYear": "2008"
+        },
+        {
+          "no": "15302",
+          "name": "장평주공2단지",
+          "households": 630,
+          "approvedYear": "1992"
+        },
+        {
+          "no": "15279",
+          "name": "제니스타운",
+          "households": 606,
+          "approvedYear": "2000"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_양정동",
+      "cortarNo": "4831011300",
+      "complexes": [
+        {
+          "no": "109468",
+          "name": "거제아이파크",
+          "households": 995,
+          "approvedYear": "2017"
+        },
+        {
+          "no": "103937",
+          "name": "거제수월힐스테이트",
+          "households": 715,
+          "approvedYear": "2012"
+        },
+        {
+          "no": "111359",
+          "name": "거제2차아이파크2단지",
+          "households": 643,
+          "approvedYear": "2018"
+        },
+        {
+          "no": "110523",
+          "name": "거제2차아이파크1단지",
+          "households": 636,
+          "approvedYear": "2018"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_아주동",
+      "cortarNo": "4831010500",
+      "complexes": [
+        {
+          "no": "106097",
+          "name": "거제마린푸르지오1단지",
+          "households": 764,
+          "approvedYear": "2015"
+        },
+        {
+          "no": "104286",
+          "name": "아주e편한세상2단지",
+          "households": 645,
+          "approvedYear": "2014"
+        },
+        {
+          "no": "105749",
+          "name": "거제덕산아내프리미엄1차",
+          "households": 630,
+          "approvedYear": "2012"
+        },
+        {
+          "no": "104284",
+          "name": "아주e편한세상1단지",
+          "households": 572,
+          "approvedYear": "2014"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_사등면",
+      "cortarNo": "4831036000",
+      "complexes": [
+        {
+          "no": "105099",
+          "name": "거제경남아너스빌",
+          "households": 1030,
+          "approvedYear": "2017"
+        },
+        {
+          "no": "105355",
+          "name": "사곡영진자이온1단지",
+          "households": 593,
+          "approvedYear": "2014"
+        },
+        {
+          "no": "103914",
+          "name": "사곡영진자이온2단지",
+          "households": 508,
+          "approvedYear": "2013"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_장승포동",
+      "cortarNo": "4831010200",
+      "complexes": [
+        {
+          "no": "16523",
+          "name": "옥림",
+          "households": 1300,
+          "approvedYear": "1983"
+        },
+        {
+          "no": "16527",
+          "name": "장승포주공",
+          "households": 598,
+          "approvedYear": "1998"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_옥포동",
+      "cortarNo": "4831010600",
+      "complexes": [
+        {
+          "no": "15329",
+          "name": "옥포덕산5차",
+          "households": 897,
+          "approvedYear": "1996"
+        },
+        {
+          "no": "108309",
+          "name": "e편한세상옥포",
+          "households": 798,
+          "approvedYear": "2016"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_능포동",
+      "cortarNo": "4831010100",
+      "complexes": [
+        {
+          "no": "17352",
+          "name": "옥명대우",
+          "households": 930,
+          "approvedYear": "1999"
+        },
+        {
+          "no": "16471",
+          "name": "능포대우",
+          "households": 680,
+          "approvedYear": "1981"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_연초면",
+      "cortarNo": "4831037000",
+      "complexes": [
+        {
+          "no": "150296",
+          "name": "거제두산위브더포레스트(민간임대)",
+          "households": 824,
+          "approvedYear": "2025"
+        },
+        {
+          "no": "156805",
+          "name": "한내시온숲속의아침뷰",
+          "households": 642,
+          "approvedYear": "2024"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_일운면",
+      "cortarNo": "4831031000",
+      "complexes": [
+        {
+          "no": "112643",
+          "name": "거제코아루파크드림",
+          "households": 767,
+          "approvedYear": "2018"
+        },
+        {
+          "no": "128072",
+          "name": "스타힐스오션시티",
+          "households": 686,
+          "approvedYear": "2019"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_수월동",
+      "cortarNo": "4831011400",
+      "complexes": [
+        {
+          "no": "27449",
+          "name": "거제자이",
+          "households": 1196,
+          "approvedYear": "2008"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_문동동",
+      "cortarNo": "4831011100",
+      "complexes": [
+        {
+          "no": "110676",
+          "name": "거제센트럴푸르지오",
+          "households": 1164,
+          "approvedYear": "2018"
+        }
+      ]
+    },
+    {
+      "name": "경남거제_거제면",
+      "cortarNo": "4831034000",
+      "complexes": [
+        {
+          "no": "112813",
+          "name": "거제오션파크자이",
+          "households": 783,
+          "approvedYear": "2017"
+        }
+      ]
+    }
+  ]
+}

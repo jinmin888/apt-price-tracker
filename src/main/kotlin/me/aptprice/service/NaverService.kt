@@ -241,6 +241,52 @@ class NaverService(
         return deduped
     }
 
+    /** 동 코드 하나의 시도/시군구/동 이름. DB 지역 자동 등록에 쓴다. */
+    fun fetchRegionInfo(cortarNo: String): RegionInfo {
+        require(cortarNo.length == 10) { "법정동 코드는 10자리여야 합니다: $cortarNo" }
+        // 시군구 코드(앞 5자리 + 00000)로 조회하면 cityInfo(시도), dvsnInfo(시군구), list(동)가 함께 온다.
+        val sigunguCode = cortarNo.take(5) + "00000"
+        val url = "https://m.land.naver.com/map/getRegionList?cortarNo=$sigunguCode"
+        val response = requestBodyWithRetry(url, "https://m.land.naver.com/")
+        if (response.blockedByAbuse) throw AbuseBlockedException("$cortarNo 지역 정보 조회가 abuse 차단으로 중단됨")
+        if (response.timedOut) throw RegionFetchFailedException("$cortarNo 지역 정보 조회 타임아웃")
+        val body = response.body ?: throw RegionFetchFailedException("$cortarNo 지역 정보 응답 없음")
+        val result = runCatching { objectMapper.readTree(body).get("result") }.getOrNull()
+            ?: throw RegionFetchFailedException("$cortarNo 지역 정보 파싱 실패")
+
+        val sido = result.get("cityInfo")?.get("CortarNm").textOrEmpty().trim()
+        val sigungu = result.get("dvsnInfo")?.get("CortarNm").textOrEmpty().trim()
+        val dong = result.get("list")
+            ?.firstOrNull { it.get("CortarNo").textOrEmpty() == cortarNo }
+            ?.get("CortarNm").textOrEmpty().trim()
+        if (sido.isBlank() || sigungu.isBlank() || dong.isBlank()) {
+            throw RegionFetchFailedException("$cortarNo 지역 이름을 찾지 못했습니다 (sido=$sido, sigungu=$sigungu, dong=$dong)")
+        }
+        return RegionInfo(cortarNo = cortarNo, sido = sido, sigungu = sigungu, dong = dong)
+    }
+
+    /**
+     * 하위 지역 목록. 0000000000 → 시도, 시도 코드 → 시군구, 시군구 코드 → 동.
+     * 웹 화면의 지역 등록 선택 상자에 쓴다.
+     */
+    fun listSubRegions(cortarNo: String): List<RegionNode> {
+        val url = "https://m.land.naver.com/map/getRegionList?cortarNo=$cortarNo"
+        val response = requestBodyWithRetry(url, "https://m.land.naver.com/")
+        if (response.blockedByAbuse) throw AbuseBlockedException("$cortarNo 하위 지역 조회가 abuse 차단으로 중단됨")
+        if (response.timedOut) throw RegionFetchFailedException("$cortarNo 하위 지역 조회 타임아웃")
+        val body = response.body ?: throw RegionFetchFailedException("$cortarNo 하위 지역 응답 없음")
+        val list = runCatching { objectMapper.readTree(body).get("result")?.get("list") }.getOrNull()
+            ?: throw RegionFetchFailedException("$cortarNo 하위 지역 파싱 실패")
+        return list.mapNotNull { node ->
+            val code = node.get("CortarNo").textOrEmpty().trim()
+            val name = node.get("CortarNm").textOrEmpty().trim()
+            if (code.isBlank() || name.isBlank()) null else RegionNode(code, name)
+        }.sortedBy { it.name }
+    }
+
+    /** 동 안의 아파트 단지 목록. 동 전체 선택 필터의 단지 자동 등록에 쓴다. */
+    internal fun listApartmentComplexes(cortarNo: String): List<ComplexInfo> = fetchComplexes(cortarNo, cortarNo)
+
     private fun fetchComplexes(regionName: String, cortarNo: String): List<ComplexInfo> {
         val url = "https://m.land.naver.com/complex/ajax/complexListByCortarNo?cortarNo=$cortarNo"
         val response = requestBodyWithRetry(url, "https://m.land.naver.com/")
@@ -653,6 +699,15 @@ class NaverService(
     private fun String.oneLineSnippet(maxLength: Int = 180): String {
         return replace("\n", " ").replace("\r", " ").trim().take(maxLength)
     }
+
+    data class RegionNode(val cortarNo: String, val name: String)
+
+    data class RegionInfo(
+        val cortarNo: String,
+        val sido: String,
+        val sigungu: String,
+        val dong: String,
+    )
 
     internal data class ComplexInfo(
         val hscpNo: String,
